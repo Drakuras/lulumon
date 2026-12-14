@@ -19,9 +19,15 @@ export default {
     const url = new URL(request.url);
     if (!PAGE_PATHS.has(url.pathname)) return env.ASSETS.fetch(request);
 
+    // One log line per page view, filterable in Workers Logs:
+    // event "gate_shown" = desktop saw the QR screen, "qr_open" = a phone opened the QR link.
+    const desktop = isDesktop(request);
+    const event = desktop ? "gate_shown" : url.searchParams.get("ref") === "qr" ? "qr_open" : "page_view";
+    console.log(JSON.stringify({ event, country: request.cf && request.cf.country }));
+
     const vary = { "Vary": "User-Agent, Sec-CH-UA-Mobile", "Accept-CH": "Sec-CH-UA-Mobile" };
 
-    if (!isDesktop(request)) {
+    if (!desktop) {
       const res = await env.ASSETS.fetch(request);
       const out = new Response(res.body, res);
       for (const [k, v] of Object.entries(vary)) out.headers.set(k, v);
